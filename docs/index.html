@@ -4442,6 +4442,28 @@ const CERTS = [
     fields: [["qui", "Accompagnant (nom, lien)", "text", ""], ["qui_ar", "Accompagnant (en arabe)", "text", ""], ["le", "Le", "date", "today"]],
     fr: (P, v) => `${certJe()} certifie que la présence de ${v.qui || "…"} auprès de ${P.fr}${P.age}, a été nécessaire le ${frDate(v.le)} pour une consultation / des soins.\n\n${CERT_FIN}`,
     arT: (P, v) => `${certJeAr()} أشهد أن حضور ${v.qui_ar || v.qui || "…"} لمرافقة ${P.ar}${P.ageAr} كان ضروريا بتاريخ ${frDate(v.le)} من أجل الفحص / العلاج.\n\n${CERT_FIN_AR}` },
+  { k: "presence", icon: "🕒", label: "Justification de présence", titre: "Certificat de présence", ar: "شهادة حضور",
+    fields: [["le", "Le", "date", "today"], ["de", "De (heure, facultatif)", "time", ""], ["a", "À", "time", ""]],
+    fr: (P, v) => `${certJe()} certifie que ${P.fr}${P.age}, s'est présenté${P.e} à ma consultation le ${frDate(v.le)}${v.de ? ` de ${v.de}${v.a ? ` à ${v.a}` : ""}` : ""}.\n\nCe certificat est délivré pour justifier son absence.\n\n${CERT_FIN}`,
+    arT: (P, v) => `${certJeAr()} أشهد أن ${P.ar}${P.ageAr} قد حضر${P.f ? "ت" : ""} إلى عيادتي للفحص بتاريخ ${frDate(v.le)}${v.de ? ` من الساعة ${v.de}${v.a ? ` إلى الساعة ${v.a}` : ""}` : ""}.\n\nسلمت هذه الشهادة لتبرير غيابه${P.f ? "ا" : ""}.\n\n${CERT_FIN_AR}` },
+  { k: "reprise", icon: "💼", label: "Reprise de travail", titre: "Certificat de reprise de travail", ar: "شهادة استئناف العمل",
+    fields: [["le", "Reprise le", "date", "today"]],
+    fr: (P, v) => `${certJe()} certifie que l'état de santé de ${P.fr}${P.age}, permet la reprise de son travail à compter du ${frDate(v.le)}, sauf complications.\n\n${CERT_FIN}`,
+    arT: (P, v) => `${certJeAr()} أشهد أن الحالة الصحية لـ${P.ar}${P.ageAr} تسمح ${P.f ? "لها" : "له"} باستئناف العمل ابتداء من ${frDate(v.le)}، ما لم تطرأ مضاعفات.\n\n${CERT_FIN_AR}` },
+  { k: "bonne_sante", icon: "💚", label: "Bonne santé", titre: "Certificat de bonne santé", ar: "شهادة حسن الصحة",
+    fields: [["collectivite", "Apte à vivre en collectivité", "check"]],
+    fr: (P, v) => `${certJe()} certifie avoir examiné ce jour ${P.fr}${P.age}, qui ne présente aucun signe d'affection cliniquement décelable${v.collectivite ? ` et est apte à vivre en collectivité` : ""}.\n\n${CERT_FIN}`,
+    arT: (P, v) => `${certJeAr()} أشهد أنني فحصت اليوم ${P.ar}${P.ageAr}، ولم ألاحظ ${P.f ? "عليها" : "عليه"} أي علامة مرض ظاهرة سريريا${v.collectivite ? `، وأن${P.f ? "ها قادرة" : "ه قادر"} على العيش في الجماعة` : ""}.\n\n${CERT_FIN_AR}` },
+  { k: "chronique", icon: "📋", label: "Maladie chronique", titre: "Certificat de maladie chronique", ar: "شهادة مرض مزمن",
+    fields: [["texte", "Affection (facultatif, secret médical)", "text", ""], ["long", "Traitement au long cours", "check"]],
+    extraAr: [["texte_ar", "Affection (en arabe, facultatif)", "text", ""]],
+    fr: (P, v) => `${certJe()} certifie que ${P.fr}${P.age}, est suivi${P.e} à notre niveau pour une affection chronique${v.texte ? ` (${v.texte})` : ""}${v.long ? `, et est mis${P.e} sous traitement au long cours` : ""}.\n\n${CERT_FIN}`,
+    arT: (P, v) => `${certJeAr()} أشهد أن ${P.ar}${P.ageAr} ${P.f ? "تتابع" : "يتابع"} لدينا من أجل مرض مزمن${v.texte_ar ? ` (${v.texte_ar})` : ""}${v.long ? `، و${P.f ? "تخضع" : "يخضع"} لعلاج طويل المدى` : ""}.\n\n${CERT_FIN_AR}` },
+  { k: "invalidite", icon: "♿", label: "Invalidité", titre: "Certificat d'invalidité", ar: "شهادة عجز",
+    fields: [["texte", "Affection / séquelles constatées", "text", ""], ["taux", "Incapacité (taux ou durée)", "text", ""], ["definitive", "Incapacité définitive", "check"]],
+    extraAr: [["texte_ar", "Affection (en arabe)", "text", ""]],
+    fr: (P, v) => `${certJe()} certifie avoir examiné ce jour ${P.fr}${P.age}, qui présente : ${v.texte ? `${v.texte}.` : "…"}\n\nDe ce fait, ${P.f ? "elle" : "il"} présente une incapacité ${v.definitive ? "définitive" : "temporaire"}${v.taux ? ` de ${v.taux}` : ""}.\n\n${CERT_FIN}`,
+    arT: (P, v) => `${certJeAr()} أشهد أنني فحصت اليوم ${P.ar}${P.ageAr}، ${P.f ? "التي تعاني" : "الذي يعاني"} من: ${v.texte_ar || v.texte ? `${v.texte_ar || v.texte}.` : "…"}\n\nوعليه ${P.f ? "فإنها تعاني" : "فإنه يعاني"} من عجز ${v.definitive ? "دائم" : "مؤقت"}${v.taux ? ` قدره ${v.taux}` : ""}.\n\n${CERT_FIN_AR}` },
 ];
 
 function certificateForm(p, cons, onDone) {
@@ -4512,10 +4534,13 @@ const EXAMENS = {
   bio: ["Biologie", ["FNS", "Groupage ABO-Rhésus", "TP / TCK (INR)", "Glycémie à jeun", "HbA1c", "Urée", "Créatininémie (+ DFG)", "Ionogramme sanguin",
     "Calcémie", "Phosphorémie", "Uricémie", "Bilan lipidique", "Bilan hépatique (ASAT, ALAT)", "Albuminémie", "CRP", "VS",
     "PSA total", "PSA libre (rapport libre / total)", "Testostérone totale (prélèvement le matin)", "FSH, LH", "Prolactine",
-    "Alpha-fœtoprotéine (AFP)", "Bêta-HCG", "LDH", "Sérologies HBV, HCV, HIV", "Hémocultures"]],
+    "Alpha-fœtoprotéine (AFP)", "Bêta-HCG", "LDH", "Sérologies HBV, HCV, HIV", "Hémocultures",
+    "Testostérone libre / biodisponible", "TSH", "FT4", "PTH", "Vitamine D (25-OH)", "Ferritinémie", "Protidémie", "ASLO",
+    "Sérologie syphilis (TPHA-VDRL)"]],
   uri: ["Urines et sperme", ["ECBU + antibiogramme", "Cytologie urinaire", "Protéinurie des 24 h",
     "Bilan urinaire des 24 h (volume, créatinine, calcium, acide urique, citrate, oxalate, sodium, urée)", "pH urinaire",
-    "Analyse spectrophotométrique (infrarouge) du calcul", "Spermogramme + spermocytogramme", "Spermoculture"]],
+    "Analyse spectrophotométrique (infrarouge) du calcul", "Microalbuminurie", "Spermogramme + spermocytogramme", "Spermoculture",
+    "Recherche de Chlamydia, Mycoplasme et Ureaplasma"]],
   img: ["Imagerie", ["Échographie rénale et vésicale + résidu post-mictionnel", "Échographie prostatique sus-pubienne", "Échographie endorectale",
     "Échographie scrotale avec doppler", "Abdomen sans préparation (ASP)", "TDM abdomino-pelvienne sans injection (basse dose)",
     "Uroscanner (TDM avec injection et temps excrétoire)", "TDM thoraco-abdomino-pelvienne", "IRM prostatique multiparamétrique",
@@ -4525,14 +4550,20 @@ const EXAMENS = {
 const BILANS_TYPES = [
   ["Bilan préopératoire", ["FNS", "Groupage ABO-Rhésus", "TP / TCK (INR)", "Glycémie à jeun", "Urée", "Créatininémie (+ DFG)", "Ionogramme sanguin", "ECBU + antibiogramme", "Sérologies HBV, HCV, HIV", "ECG", "Radiographie du thorax", "Consultation d'anesthésie"]],
   ["Lithiase urinaire", ["Créatininémie (+ DFG)", "Calcémie", "Phosphorémie", "Uricémie", "ECBU + antibiogramme", "pH urinaire", "TDM abdomino-pelvienne sans injection (basse dose)"]],
-  ["Lithiase récidivante (bilan métabolique)", ["Créatininémie (+ DFG)", "Calcémie", "Phosphorémie", "Uricémie", "Bilan urinaire des 24 h (volume, créatinine, calcium, acide urique, citrate, oxalate, sodium, urée)", "Analyse spectrophotométrique (infrarouge) du calcul"]],
+  ["Lithiase récidivante (bilan métabolique)", ["Créatininémie (+ DFG)", "Calcémie", "Phosphorémie", "Uricémie", "Bilan urinaire des 24 h (volume, créatinine, calcium, acide urique, citrate, oxalate, sodium, urée)", "Analyse spectrophotométrique (infrarouge) du calcul", "PTH", "Vitamine D (25-OH)", "Protidémie"]],
   ["Adénome prostatique (HBP)", ["PSA total", "Créatininémie (+ DFG)", "ECBU + antibiogramme", "Échographie rénale et vésicale + résidu post-mictionnel", "Échographie prostatique sus-pubienne", "Débitmétrie"]],
   ["PSA élevé", ["PSA total", "PSA libre (rapport libre / total)", "ECBU + antibiogramme", "IRM prostatique multiparamétrique"]],
   ["Hématurie", ["FNS", "TP / TCK (INR)", "Créatininémie (+ DFG)", "ECBU + antibiogramme", "Cytologie urinaire", "Uroscanner (TDM avec injection et temps excrétoire)"]],
   ["Infection urinaire fébrile", ["FNS", "CRP", "Créatininémie (+ DFG)", "ECBU + antibiogramme", "Hémocultures", "Échographie rénale et vésicale + résidu post-mictionnel"]],
-  ["Infertilité masculine", ["Spermogramme + spermocytogramme", "FSH, LH", "Testostérone totale (prélèvement le matin)", "Prolactine", "Échographie scrotale avec doppler"]],
-  ["Dysfonction érectile", ["Glycémie à jeun", "HbA1c", "Bilan lipidique", "Testostérone totale (prélèvement le matin)"]],
+  ["Infertilité masculine", ["Spermogramme + spermocytogramme", "Spermoculture", "Recherche de Chlamydia, Mycoplasme et Ureaplasma", "FSH, LH", "Testostérone totale (prélèvement le matin)", "Prolactine", "Échographie scrotale avec doppler"]],
+  ["Dysfonction érectile", ["Glycémie à jeun", "HbA1c", "Bilan lipidique", "Testostérone totale (prélèvement le matin)", "Prolactine", "TSH", "Ferritinémie"]],
   ["Tumeur du testicule", ["Alpha-fœtoprotéine (AFP)", "Bêta-HCG", "LDH", "Échographie scrotale avec doppler", "TDM thoraco-abdomino-pelvienne"]],
+  ["Bilan hormonal", ["FSH, LH", "Testostérone totale (prélèvement le matin)", "Prolactine", "TSH", "Vitamine D (25-OH)"]],
+  ["Bilan rénal", ["FNS", "Urée", "Créatininémie (+ DFG)", "Glycémie à jeun", "Calcémie", "Uricémie", "Ionogramme sanguin", "Vitamine D (25-OH)"]],
+  ["Bilan général", ["FNS", "TP / TCK (INR)", "Urée", "Créatininémie (+ DFG)", "Glycémie à jeun", "Bilan hépatique (ASAT, ALAT)", "Bilan lipidique", "VS", "CRP", "Vitamine D (25-OH)"]],
+  ["Diabète", ["Glycémie à jeun", "HbA1c", "Microalbuminurie"]],
+  ["Sérologies", ["Sérologies HBV, HCV, HIV", "Sérologie syphilis (TPHA-VDRL)"]],
+  ["Cancer de prostate : suivi hormonothérapie", ["PSA total", "Testostérone totale (prélèvement le matin)", "Calcémie", "Vitamine D (25-OH)", "Créatininémie (+ DFG)"]],
   ["Cancer de prostate : extension", ["PSA total", "Créatininémie (+ DFG)", "IRM prostatique multiparamétrique", "Scintigraphie osseuse", "TDM thoraco-abdomino-pelvienne"]],
 ];
 
@@ -5340,9 +5371,12 @@ let NOMEN_PICK = {};
 const nomenName = (l) => `${l[1]} ${l[3]} ${formeCourte(l[2])}`.replace(/\s+/g, " ").trim();
 async function medSuggest(input, dl) {
   const words = sansAccent(input.value).split(/\s+/).filter(Boolean);
-  if (words.join("").length < 2) { dl.innerHTML = S.meds.map((m) => `<option value="${esc(m.nom)}">`).join(""); return; }
-  const mine = S.meds.filter((m) => { const s = sansAccent(m.nom + " " + (m.marques || "") + " " + (m.note || "")); return words.every((w) => s.includes(w)); }).slice(0, 15);
-  let html = mine.map((m) => `<option value="${esc(m.nom)}" label="★ ${esc(m.posologie || "mon catalogue")}">`).join("");
+  // Les médicaments les plus prescrits sont proposés en premier
+  const parUsage = (l) => [...l].sort((x, y) => (y.nb_prescrit || 0) - (x.nb_prescrit || 0) || x.nom.localeCompare(y.nom));
+  const lbl = (m) => `★ ${m.posologie || "mon catalogue"}${m.nb_prescrit ? ` · prescrit ${m.nb_prescrit}×` : ""}`;
+  if (words.join("").length < 2) { dl.innerHTML = parUsage(S.meds).map((m) => `<option value="${esc(m.nom)}" label="${esc(lbl(m))}">`).join(""); return; }
+  const mine = parUsage(S.meds.filter((m) => { const s = sansAccent(m.nom + " " + (m.marques || "") + " " + (m.note || "")); return words.every((w) => s.includes(w)); })).slice(0, 15);
+  let html = mine.map((m) => `<option value="${esc(m.nom)}" label="${esc(lbl(m))}">`).join("");
   try {
     const N = await loadNomenclature(), have = new Set(S.meds.map((m) => m.nom.toUpperCase()));
     NOMEN_PICK = {};
