@@ -7356,6 +7356,148 @@ async function usbCard(root) {
   $$("[data-usb-save]", root).forEach((b) => (b.onclick = async () => { b.disabled = true; await usbSave(r.drives[+b.dataset.usbSave], () => usbCard(root)); b.disabled = false; }));
   $$("[data-usb-restore]", root).forEach((b) => (b.onclick = () => usbRestore(r.drives[+b.dataset.usbRestore])));
 }
+// ---------------------------------------------------------------------- sauvegarde Google Drive (chiffrée)
+// Démo en ligne : simulation complète (aucun compte Google utilisé)
+const GD_DEMO = { configure: true, connecte: false, email: "", mot_de_passe: false, derniere: "", detail: "", jours: null, erreur: "", en_cours: false, local: true,
+  liste: [], mdp: "" };
+const gdDemoAdd = (d) => {
+  const n = new Date(d), pad = (x) => String(x).padStart(2, "0");
+  GD_DEMO.liste.unshift({ id: "demo-" + d, name: `cabinet_${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}_${pad(n.getHours())}-${pad(n.getMinutes())}.cmgd`,
+    size: String(180000 + Math.floor(Math.random() * 40000)), createdTime: new Date(d).toISOString() });
+  GD_DEMO.liste = GD_DEMO.liste.slice(0, 30);
+};
+async function gdApi(method, path, body) {
+  if (!DEMO) return method === "GET" ? GET(path) : POST(path, body);
+  await new Promise((r) => setTimeout(r, path.endsWith("backup") || path.endsWith("restore") ? 1200 : 300));
+  const D = GD_DEMO, now = new Date();
+  if (path === "/api/gdrive/connect") { Object.assign(D, { connecte: true, email: "docteur@gmail.com" }); return { demo: true }; }
+  if (path === "/api/gdrive/password") { if ((body.password || "").length < 8) throw new Error("Le mot de passe de sauvegarde doit contenir au moins 8 caractères");
+    Object.assign(D, { mot_de_passe: true, mdp: body.password }); return D; }
+  if (path === "/api/gdrive/backup") {
+    if (!D.connecte || !D.mot_de_passe) throw new Error("Compte Google ou mot de passe de sauvegarde non configuré");
+    if (!D.liste.length) for (let i = 6; i >= 1; i--) gdDemoAdd(now - i * 86400000 + 3600000 * 2);
+    gdDemoAdd(now); const p2 = (x) => String(x).padStart(2, "0");
+    Object.assign(D, { derniere: `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())}`, jours: 0, detail: "1 954 Ko" });
+    return { ok: true, fichier: D.liste[0].name, taille: 1954000, fichiers: 12 };
+  }
+  if (path === "/api/gdrive/list") return D.liste;
+  if (path === "/api/gdrive/restore") { if (body.password !== D.mdp) throw new Error("Mot de passe de sauvegarde incorrect (ou sauvegarde abîmée)"); return { ok: true, demo: true }; }
+  if (path === "/api/gdrive/disconnect") { Object.assign(D, { connecte: false, email: "" }); return D; }
+  return D;
+}
+const gdWhen = (iso) => { const d = new Date(iso); return isNaN(d) ? iso : `${frDate(d.toISOString().slice(0, 10))} à ${String(d.getHours()).padStart(2, "0")}h${String(d.getMinutes()).padStart(2, "0")}`; };
+async function gdriveCard(root) {
+  if (!root) return;
+  const T = `<h3 style="margin:0">☁️ Sauvegarde Google Drive</h3>`;
+  let st;
+  try { st = await gdApi("GET", "/api/gdrive"); } catch (e) { root.innerHTML = `${T}<p class="err-txt">${esc(e.message)}</p>`; return; }
+  const intro = `<p class="muted small">Chaque jour, le logiciel envoie une copie <b>chiffrée</b> de toutes les données sur <b>votre</b> compte Google Drive
+    (dossier « Cabinet Médical - Sauvegardes », 30 dernières copies gardées). Sans votre mot de passe de sauvegarde, personne ne peut la lire, pas même Google.
+    En cas de panne, de vol ou de nouveau PC : connectez le compte Google, puis « Restaurer ».</p>`;
+  if (!st.configure) {
+    root.innerHTML = `${T}${intro}<p class="muted">Disponible dans une prochaine mise à jour du logiciel.</p>`;
+    return;
+  }
+  const late = st.connecte && st.mot_de_passe && (st.jours == null || st.jours > 1);
+  const etape = !st.connecte ? 1 : !st.mot_de_passe ? 2 : 3;
+  root.innerHTML = `
+    <div class="row">${T}<span class="spacer"></span>${st.connecte ? `<span class="chip on">✔ ${esc(st.email)}</span>` : ""}</div>
+    ${intro}
+    ${st.erreur ? `<p class="err-txt">Dernier essai : ${esc(st.erreur)}</p>` : ""}
+    ${etape === 1 ? `<div class="row"><b>1.</b>&nbsp;Connectez le compte Google du cabinet :<span class="spacer"></span>
+        <button class="btn primary" id="gd-connect" ${st.local ? "" : 'disabled title="À faire sur le PC principal"'}>Connecter mon compte Google</button></div>
+        ${st.local ? "" : `<p class="muted small">La connexion du compte Google se fait sur le PC principal du cabinet.</p>`}` : ""}
+    ${etape === 2 ? `<p><b>2.</b> Choisissez le <b>mot de passe de sauvegarde</b> (8 caractères minimum). Notez-le et gardez-le en lieu sûr :
+        <span class="err-txt">sans lui, les sauvegardes ne peuvent pas être restaurées.</span></p>
+        <div class="grid3"><label>Mot de passe de sauvegarde<input type="password" id="gd-pw" autocomplete="new-password"></label>
+        <label>Confirmer<input type="password" id="gd-pw2" autocomplete="new-password"></label>
+        <div style="align-self:end"><button class="btn primary" id="gd-setpw">Enregistrer</button></div></div>` : ""}
+    ${etape === 3 ? `<p class="${late ? "err-txt" : "muted"}">Dernière sauvegarde : <b>${st.derniere ? gdWhen(st.derniere.replace(" ", "T")) : "jamais"}</b>
+        ${st.detail ? `<span class="muted">(${esc(st.detail)})</span>` : ""} — automatique chaque jour quand le logiciel est ouvert et qu'internet est disponible.</p>
+        <div class="row" style="gap:.5rem">
+          <button class="btn primary" id="gd-now" ${st.en_cours ? "disabled" : ""}>${st.en_cours ? "Sauvegarde en cours…" : "Sauvegarder maintenant"}</button>
+          <button class="btn" id="gd-restore">Restaurer…</button><span class="spacer"></span>
+          <button class="btn sm" id="gd-chpw">Changer le mot de passe</button>
+          <button class="btn sm" id="gd-off">Déconnecter le compte</button></div>` : ""}
+    ${etape === 2 && st.connecte ? `<div class="row"><span class="spacer"></span><button class="btn sm" id="gd-restore">Restaurer depuis Google Drive (nouveau PC)…</button></div>` : ""}`;
+  const again = () => gdriveCard(root);
+  const b = (id) => $("#" + id, root);
+  if (b("gd-connect")) b("gd-connect").onclick = async () => {
+    try {
+      const r = await gdApi("POST", "/api/gdrive/connect");
+      if (r.demo) { toast("Démo : compte Google connecté (aucun vrai compte utilisé)"); return again(); }
+      DESK() ? window.pywebview.api.open_external(r.url) : window.open(r.url, "_blank");
+      toast("Terminez la connexion dans la page Google qui vient de s'ouvrir");
+      for (let i = 0; i < 90; i++) {           // attend le retour de Google (3 minutes)
+        await new Promise((res) => setTimeout(res, 2000));
+        if (!root.isConnected) return;
+        const s2 = await GET("/api/gdrive").catch(() => null);
+        if (s2 && s2.connecte) { toast(`Compte Google connecté : ${s2.email}`); return again(); }
+      }
+    } catch (e) { toast(e.message, true); }
+  };
+  if (b("gd-setpw")) b("gd-setpw").onclick = async () => {
+    const pw = b("gd-pw").value;
+    if (pw !== b("gd-pw2").value) return toast("Les deux mots de passe sont différents", true);
+    try { await gdApi("POST", "/api/gdrive/password", { password: pw }); toast("Mot de passe de sauvegarde enregistré"); again(); } catch (e) { toast(e.message, true); }
+  };
+  if (b("gd-now")) b("gd-now").onclick = async () => {
+    b("gd-now").disabled = true; b("gd-now").textContent = "Sauvegarde en cours…";
+    try {
+      const r = await gdApi("POST", "/api/gdrive/backup");
+      toast(`Sauvegarde envoyée sur Google Drive (${mo(r.taille)}${r.fichiers ? `, ${r.fichiers} fichier(s) patients` : ""})`);
+    } catch (e) { toast(e.message, true); }
+    again();
+  };
+  if (b("gd-chpw")) b("gd-chpw").onclick = () => modal({
+    title: "Changer le mot de passe de sauvegarde",
+    body: `<p class="muted">Les prochaines sauvegardes utiliseront le nouveau mot de passe. <b>Les sauvegardes déjà envoyées gardent l'ancien</b> : notez les deux.</p>
+      <label>Nouveau mot de passe<input type="password" id="cp-1" autocomplete="new-password"></label>
+      <label>Confirmer<input type="password" id="cp-2" autocomplete="new-password"></label>`,
+    footer: `<button class="btn" data-a="cancel">Annuler</button><button class="btn primary" data-a="ok">Enregistrer</button>`,
+    onMount: (el, close) => {
+      $("[data-a=cancel]", el).onclick = close;
+      $("[data-a=ok]", el).onclick = async () => {
+        if ($("#cp-1", el).value !== $("#cp-2", el).value) return toast("Les deux mots de passe sont différents", true);
+        try { await gdApi("POST", "/api/gdrive/password", { password: $("#cp-1", el).value }); close(); toast("Mot de passe changé"); again(); } catch (e) { toast(e.message, true); }
+      };
+    },
+  });
+  if (b("gd-off")) b("gd-off").onclick = async () => {
+    if (!await confirmBox("Déconnecter le compte Google ? Les sauvegardes déjà sur Google Drive y restent ; les sauvegardes automatiques s'arrêtent.", "Déconnecter")) return;
+    await gdApi("POST", "/api/gdrive/disconnect"); again();
+  };
+  if (b("gd-restore")) b("gd-restore").onclick = () => gdriveRestore(again);
+}
+async function gdriveRestore(after) {
+  let list;
+  try { list = await gdApi("GET", "/api/gdrive/list"); } catch (e) { return toast(e.message, true); }
+  if (!list.length) return toast("Aucune sauvegarde sur ce compte Google Drive", true);
+  modal({
+    title: "Restaurer depuis Google Drive",
+    body: `<p class="err-txt"><b>Attention :</b> toutes les données actuelles seront remplacées par celles de la sauvegarde choisie.
+      Les données actuelles sont d'abord copiées dans le dossier « sauvegardes » de l'ordinateur, par sécurité.</p>
+      <label>Sauvegarde<select id="gr-f">${list.map((f) => `<option value="${esc(f.id)}" data-n="${esc(f.name)}">${esc(gdWhen(f.createdTime))} — ${mo(+f.size || 0)}</option>`).join("")}</select></label>
+      <label>Mot de passe de sauvegarde<input type="password" id="gr-pw" autocomplete="off"></label>
+      <label>Pour confirmer, tapez <b>RESTAURER</b><input id="gr-ok" autocomplete="off"></label>`,
+    footer: `<button class="btn" data-a="cancel">Annuler</button><button class="btn danger" data-a="go" disabled>Restaurer</button>`,
+    onMount: (el, close) => {
+      $("#gr-ok", el).oninput = (e) => ($("[data-a=go]", el).disabled = e.target.value.trim().toUpperCase() !== "RESTAURER");
+      $("[data-a=cancel]", el).onclick = close;
+      $("[data-a=go]", el).onclick = async () => {
+        const go = $("[data-a=go]", el); go.disabled = true; go.textContent = "Téléchargement et vérification…";
+        const sel = $("#gr-f", el);
+        try {
+          const r = await gdApi("POST", "/api/gdrive/restore", { id: sel.value, nom: sel.selectedOptions[0].dataset.n, password: $("#gr-pw", el).value });
+          close();
+          if (r.demo) { toast("Démo : sauvegarde vérifiée et restaurée (les données de la démo ne changent pas)"); return after && after(); }
+          document.body.innerHTML = `<div class="empty" style="margin-top:20vh;font-size:1.2rem">✅ Sauvegarde Google Drive restaurée.<br><br>
+            <button class="btn primary" onclick="location.href='/'">Se reconnecter</button></div>`;
+        } catch (e) { toast(e.message, true); go.disabled = false; go.textContent = "Restaurer"; }
+      };
+    },
+  });
+}
 function usbRestore(d) {
   const when = (f) => { const m = f.match(/(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)/); return m ? `${m[3]}/${m[2]}/${m[1]} à ${m[4]}h${m[5]}` : f; };
   modal({
@@ -7854,7 +7996,8 @@ async function viewParametres(v) {
         ${DEMO ? "" : `<a class="btn" href="/api/backup/download">Télécharger la base (sans les fichiers)</a>
         <a class="btn primary" href="/api/backup/complete">Télécharger une sauvegarde complète (base + fichiers)</a>`}
       </div>
-      <div class="usb-card" id="usb-card"></div>`}
+      <div class="usb-card" id="usb-card"></div>
+      <div class="usb-card" id="gd-card"></div>`}
       <div class="usb-card" id="lic-card" hidden></div>
       <div class="usb-card" id="reseau-card" hidden></div>
     </div>
@@ -7874,6 +8017,7 @@ async function viewParametres(v) {
   } else {
     $("#bk-now").onclick = async () => { const r = await POST("/api/backup"); toast("Sauvegarde : " + r.fichier.split(/[\\/]/).pop()); };
     usbCard($("#usb-card"));
+    gdriveCard($("#gd-card"));
     reseauCard($("#reseau-card"));
     licenceCard($("#lic-card"));
     if (window.__goLic) { window.__goLic = false; setTimeout(() => { const c = $("#lic-card"); if (c) c.scrollIntoView({ block: "center" }); }, 400); }
