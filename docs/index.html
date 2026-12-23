@@ -515,6 +515,14 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .dx-row > span:first-child { display: block; }
 .dx-in { display: flex; gap: .4rem; }
 .dx-in input[name=diagnostic] { flex: 1; }
+.dx-row, .tab-panel { position: relative; }
+.dx-list { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin-top: .25rem; max-height: 320px; overflow-y: auto;
+  background: #fff; color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.16); }
+.tab-panel .dx-list { margin-top: .1rem; }
+.dx-grp { position: sticky; top: 0; background: var(--teal-light); color: var(--teal-dark); font-weight: 700; font-size: .78rem; padding: .35rem .8rem; }
+.dx-it { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .55rem .8rem; font-size: 1rem; font-weight: 500; cursor: pointer; }
+.dx-it small { color: var(--muted, #5b6f74); font-family: ui-monospace, Menlo, Consolas, monospace; }
+.dx-it:hover, .dx-it.sel { background: var(--teal-light); }
 .dx-in .cim-in { width: 7.5rem; flex: none; font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; }
 @media (max-width: 1000px) {
   .kpis { grid-template-columns: repeat(3, 1fr); }
@@ -2474,7 +2482,7 @@ window.DEMO_MODE = true;
     const c = byId("consultations", m.id);
     Object.assign(c, b, { id: c.id, patient_id: c.patient_id });
     const diag = (b.diagnostic || "").trim();
-    if (diag && !db.lists.some((r) => r.categorie === "diagnostic" && r.valeur === diag)) insert("lists", { categorie: "diagnostic", valeur: diag });
+    if (diag && b.diag_fini !== false && !db.lists.some((r) => r.categorie === "diagnostic" && r.valeur === diag)) insert("lists", { categorie: "diagnostic", valeur: diag });
     return c;
   });
   on("DELETE", "/api/consultations/:id", (m) => { remove("consultations", m.id); return { ok: true }; });
@@ -3764,6 +3772,70 @@ function cimBind(card) {
     if (hit) { cim.value = hit[0]; show(); cim.dispatchEvent(new Event("change", { bubbles: true })); }
   });
   show();
+  // Choix dans la liste : le code suit toujours le diagnostic choisi (vidé si on ne le connaît pas)
+  dxSuggest(dx, (d) => { dx.value = d.nom; cim.value = d.code; show(); });
+  const pos = $('[name="diag_pos"]', card);
+  if (pos) dxSuggest(pos, (d, tape) => {   // remplace la ligne en cours de frappe, sinon ajoute une ligne
+    const l = pos.value.replace(/\n+$/, "").split("\n").filter((x, i, t) => t.length > 1 || x);
+    if (tape) l.pop();
+    pos.value = [...l, d.nom].join("\n") + "\n";
+  }, true);
+}
+// Codes des diagnostics de départ dont le libellé diffère de la CIM-10
+const DX_CODES = { "lithiase rénale": "N20.0", "adénome prostatique (hbp)": "N40", "infection urinaire": "N39.0", "phimosis": "N47",
+  "tumeur de vessie": "D41.4", "cancer de prostate": "C61", "sténose urétrale": "N35.9" };
+const dxNorm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+// Propositions de diagnostics : ceux du cabinet d'abord, puis la CIM-10 (sans doublon)
+function dxPropositions(q) {
+  const codeDe = (nom) => { const n = nom.trim().toLowerCase(); return DX_CODES[n] || (CIM10.find(([, l]) => l.toLowerCase() === n) || [""])[0]; };
+  const cab = (S.lists.diagnostic || []).map((x) => ({ nom: x.valeur, code: codeDe(x.valeur), grp: "Diagnostics du cabinet" }));
+  const vus = new Set(cab.map((d) => dxNorm(d.nom.trim())));
+  const tous = cab.concat(CIM10.filter(([, l]) => !vus.has(dxNorm(l))).map(([code, nom]) => ({ nom, code, grp: "CIM-10 urologie" })));
+  const mots = dxNorm(q).split(/\s+/).filter(Boolean);
+  return tous.filter((d) => { const t = dxNorm(`${d.nom} ${d.code}`); return mots.every((m) => t.includes(m)); });
+}
+// Liste de propositions ouverte au clic ; lignes = true : une proposition par ligne (zone de texte)
+function dxSuggest(input, onPick, lignes = false) {
+  const box = document.createElement("div");
+  box.className = "dx-list"; box.hidden = true;
+  (lignes ? input.parentElement : input.closest(".dx-row")).append(box);
+  input.setAttribute("autocomplete", "off");
+  let items = [], sel = -1, tape = false;
+  const close = () => { box.hidden = true; sel = -1; tape = false; };
+  const draw = (q) => {
+    items = dxPropositions(q); sel = -1;
+    let grp = "";
+    box.innerHTML = items.map((d, i) => `${d.grp !== grp ? `<div class="dx-grp">${esc(grp = d.grp)}</div>` : ""}<div class="dx-it" data-i="${i}"><span>${esc(d.nom)}</span><small>${esc(d.code)}</small></div>`).join("");
+    box.hidden = !items.length; box.scrollTop = 0;
+  };
+  const mark = () => $$(".dx-it", box).forEach((el, i) => { el.classList.toggle("sel", i === sel); if (i === sel) el.scrollIntoView({ block: "nearest" }); });
+  const pick = (d) => {
+    onPick(d, tape); close();
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const ouvrir = () => { if (box.hidden) draw(""); };             // au clic : toute la liste, même si le champ est rempli
+  input.addEventListener("focus", ouvrir);
+  input.addEventListener("click", ouvrir);
+  input.addEventListener("input", () => {
+    if (!lignes) return draw(input.value);
+    const q = input.value.split("\n").pop();
+    if (!q.trim() || input.selectionStart !== input.value.length) return close();   // ne gêne pas la saisie libre
+    tape = true; draw(q);
+  });
+  input.addEventListener("blur", close);
+  input.addEventListener("keydown", (e) => {
+    if (box.hidden) return;
+    if (e.key === "Escape") { close(); e.stopPropagation(); return; }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      sel = Math.max(0, Math.min(items.length - 1, sel + (e.key === "ArrowDown" ? 1 : -1))); mark(); e.preventDefault();
+    } else if (e.key === "Enter" && items[sel]) { pick(items[sel]); e.preventDefault(); }
+  });
+  box.addEventListener("mousedown", (e) => e.preventDefault());    // garde le champ actif (défilement compris)
+  box.addEventListener("click", (e) => {
+    e.preventDefault();
+    const el = e.target.closest("[data-i]");
+    if (el) pick(items[+el.dataset.i]);
+  });
 }
 
 // ======================================================================
@@ -4665,7 +4737,7 @@ async function viewDossier(v, pid) {
       </div>
       <div class="grid2" style="margin-top:.6rem">
         <label class="span2 dx-row"><span>Diagnostic <small id="cim-lbl" class="muted"></small></span>
-          <span class="dx-in"><input name="diagnostic" list="dl-diagnostic" value="${esc(c.diagnostic)}">
+          <span class="dx-in"><input name="diagnostic" value="${esc(c.diagnostic)}" placeholder="Cliquez pour voir les propositions">
           <input name="cim" list="dl-cim" value="${esc(c.cim || "")}" placeholder="CIM-10" title="Code CIM-10 (tapez un mot : calcul, prostate…)" class="cim-in"></span></label>
         <label>À récupérer<input name="a_recuperer" class="peach" value="${esc(c.a_recuperer)}" placeholder="ex : ECBU + antibiogramme"></label>
         <label>À prévoir<input name="a_prevoir" class="peach" value="${esc(c.a_prevoir)}"></label>
@@ -4676,7 +4748,6 @@ async function viewDossier(v, pid) {
         <div class="row end muted small">Honoraires encaissés : <b>${money(c.montant)}</b></div>
       </div>
       <datalist id="dl-motif">${listOptions("motif")}</datalist>
-      <datalist id="dl-diagnostic">${listOptions("diagnostic")}</datalist>
       <datalist id="dl-cim">${cimOpt()}</datalist>
       <div class="actions-bar" style="margin-top:.8rem">
         <button class="btn primary" data-act="ordonnance">${ico("pill")}Ordonnance</button>
@@ -4728,6 +4799,7 @@ async function viewDossier(v, pid) {
     const card = $("#cons-card");
     if (!card || !cur) return;
     const data = readForm(card);
+    data.diag_fini = document.activeElement?.name !== "diagnostic";   // pas de mot à moitié tapé dans la liste
     const st = $("#save-state");
     if (st) { st.textContent = "Enregistrement…"; st.className = "save-state"; }
     const saved = await PUT(`/api/consultations/${cur.id}`, data);
@@ -4735,6 +4807,8 @@ async function viewDossier(v, pid) {
     Object.assign(cur, saved);
     const idx = hist.consultations.findIndex((c) => c.id === cur.id);
     if (idx >= 0) hist.consultations[idx] = cur;
+    const dg = (saved.diagnostic || "").trim();
+    if (dg && data.diag_fini && !(S.lists.diagnostic || []).some((x) => x.valeur === dg)) S.lists = await GET("/api/lists");
     saveState = "ok";
     if (st) { st.textContent = "✓ Enregistré"; st.className = "save-state ok"; }
     $$(".tabs button").forEach((b) => b.classList.toggle("has", !!cur[b.dataset.tab]));
