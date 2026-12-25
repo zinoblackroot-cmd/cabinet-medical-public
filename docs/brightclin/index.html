@@ -62,6 +62,11 @@ ul { margin: 0; padding: 0; list-style: none; } .row li { padding: .55rem 0 .55r
 .spec i { font-style: normal; font-size: .88rem; font-weight: 600; color: #7a4a00; background: #fbe7c4; border-radius: 99px; padding: .15rem .7rem; display: inline-block; margin-bottom: .9rem; } .spec .on i { background: rgba(255,255,255,.18); color: #fff; }
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; counter-reset: s; } .steps li { counter-increment: s; } .steps li::before { content: counter(s); display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--t); color: #fff; font-weight: 680; margin-bottom: 1rem; } .steps p { color: var(--mut); margin-top: .4rem; }
 details { border-top: 1px solid var(--line); padding: 1.15rem 0; } details:last-child { border-bottom: 1px solid var(--line); } summary { font-weight: 620; cursor: pointer; font-size: 1.08rem; } details p { color: var(--mut); margin-top: .7rem; max-width: 720px; }
+.price { display: grid; grid-template-columns: 7fr 5fr; background: var(--card); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; }
+.price > div { padding: 2.2rem; } .price .n { font-size: clamp(2.4rem, 5vw, 3.4rem); font-weight: 680; letter-spacing: -.03em; line-height: 1.1; color: var(--t); margin: .6rem 0 .3rem; white-space: nowrap; }
+.price p { color: var(--mut); } .price ul { margin: 1.3rem 0 1.7rem; } .price li { padding: .55rem 0; border-top: 1px solid var(--line); }
+.price .side { background: var(--d); color: #fff; display: grid; gap: 1.8rem; align-content: center; } .price .side p { color: #bcd5d9; margin-top: .3rem; } .price .side b { display: block; font-size: 1.7rem; font-weight: 680; letter-spacing: -.02em; margin-top: .3rem; white-space: nowrap; }
+.price .side div + div { border-top: 1px solid rgba(255,255,255,.18); padding-top: 1.8rem; }
 .faq { display: grid; grid-template-columns: 4fr 8fr; gap: 56px; }
 .end { background: var(--t); color: #fff; text-align: center; padding: 84px 0; } .end p { color: #d5e9eb; margin: 1rem auto 1.9rem; max-width: 560px; font-size: 1.12rem; }
 footer { background: var(--d); color: #bcd5d9; padding: 48px 0; font-size: .95rem; } footer .w { display: flex; gap: 2rem 4rem; flex-wrap: wrap; align-items: flex-start; } footer .logo { color: #fff; } footer p { max-width: 330px; margin-top: .7rem; } footer a:not(.logo) { color: #dcebed; display: block; text-decoration: none; padding: .2rem 0; } footer a:hover { text-decoration: underline !important; } footer .s { margin-left: auto; }
@@ -69,18 +74,18 @@ footer { background: var(--d); color: #bcd5d9; padding: 48px 0; font-size: .95re
 @media (max-width: 900px) {
   nav { display: none; } header .btn { margin-left: auto; }
   .hero { padding-top: 48px; } section { padding: 64px 0; } .lead { margin-bottom: 36px; }
-  .row, .row.i, .faq { grid-template-columns: minmax(0, 1fr); gap: 28px; } .row + .row { margin-top: 64px; }
+  .row, .row.i, .faq, .price { grid-template-columns: minmax(0, 1fr); gap: 28px; } .row + .row { margin-top: 64px; }
   .facts { grid-template-columns: 1fr 1fr; } .facts div:nth-child(3) { border-left: 0; } .facts div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .grid { grid-template-columns: 1fr 1fr; } .spec, .steps { grid-template-columns: 1fr; } .stage .m { width: 112px; border-width: 4px; border-radius: 16px; } footer .s { margin-left: 0; }
 }
-@media (max-width: 560px) { .grid { grid-template-columns: 1fr; gap: 24px; } .facts b { font-size: 1.4rem; } .facts div { padding: 1.1rem .8rem; } .cta .btn { width: 100%; } }
+@media (max-width: 560px) { .price > div { padding: 1.5rem; } .price .btn { width: 100%; padding-inline: 1rem; } .grid { grid-template-columns: 1fr; gap: 24px; } .facts b { font-size: 1.4rem; } .facts div { padding: 1.1rem .8rem; } .cta .btn { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
 <header><div class="w">
   <a class="logo" href="#"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 14v20M14 24h20"/><path class="r" d="M10 10l4 4M38 10l-4 4M10 38l4-4M38 38l-4-4"/></svg>BrightClin</a>
-  <nav aria-label="Menu"><a href="#fonctions">Fonctions</a><a href="#securite">Sécurité</a><a href="#specialites">Spécialités</a><a href="#essai">Essai</a><a href="#questions">Questions</a></nav>
+  <nav aria-label="Menu"><a href="#fonctions">Fonctions</a><a href="#securite">Sécurité</a><a href="#specialites">Spécialités</a><a href="#essai">Essai</a><a href="#tarifs">Tarifs</a><a href="#questions">Questions</a></nav>
   <a class="btn p" href="../">Essayer la démo</a>
 </div></header>
 
@@ -166,14 +171,27 @@ footer { background: var(--d); color: #bcd5d9; padding: 48px 0; font-size: .95re
   </ol>
 </div></section>
 
-<section id="questions"><div class="w faq">
+<section id="tarifs"><div class="w">
+  <div class="lead"><h2>Vous l'achetez une fois, il est à vous</h2><p>Pas d'abonnement obligatoire. L'essai de 30 jours est gratuit.</p></div>
+  <div class="price" style="gap:0">
+    <div><h3>Licence à vie BrightClin Urology</h3><div class="n">60 000 DA</div><p>Paiement unique, par cabinet.</p>
+      <ul><li>Tout le logiciel, sans limite de patients</li><li>Un médecin et une assistante</li><li>Un an de mises à jour et d'aide inclus</li><li>Fonctionne sans internet</li></ul>
+      <a class="btn p" data-wa="Bonjour, je souhaite commander la licence BrightClin Urology." hidden>Commander sur WhatsApp</a></div>
+    <div class="side">
+      <div><h3>Offre de lancement</h3><b>45 000 DA</b><p>La même licence à vie, pour les 10 premiers cabinets.</p></div>
+      <div><h3>À partir de la 2ᵉ année</h3><b>12 000 DA par an</b><p>En option, pour garder les mises à jour et l'aide. Sans cette option, votre logiciel continue de fonctionner.</p></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="questions" class="alt"><div class="w faq">
   <h2>Questions fréquentes</h2>
   <div>
     <details open><summary>Faut-il une connexion internet ?</summary><p>Non, pas pour travailler. Internet sert seulement à télécharger les mises à jour, à activer la licence en ligne et à ouvrir WhatsApp.</p></details>
     <details><summary>Sur quel ordinateur fonctionne-t-il ?</summary><p>Sur un ordinateur Windows. L'assistante peut l'utiliser depuis un autre poste du même réseau.</p></details>
     <details><summary>Que deviennent mes données si j'arrête ?</summary><p>Elles restent sur votre ordinateur. Vous pouvez toujours consulter les dossiers et les sauvegarder.</p></details>
     <details><summary>Puis-je utiliser mes propres ordonnances types ?</summary><p>Oui. Vous pouvez les créer, modifier celles qui sont fournies et ajouter vos médicaments.</p></details>
-    <details><summary>Quel est le prix ?</summary><p>Les tarifs seront annoncés prochainement. La démo et les 30 jours d'essai sont gratuits.</p></details>
+    <details><summary>Quel est le prix ?</summary><p>La licence à vie coûte 60 000 DA, ou 45 000 DA pour les 10 premiers cabinets. Elle comprend un an de mises à jour et d'aide. Ensuite, elles coûtent 12 000 DA par an, en option. La démo et les 30 jours d'essai sont gratuits.</p></details>
   </div>
 </div></section>
 
@@ -184,13 +202,14 @@ footer { background: var(--d); color: #bcd5d9; padding: 48px 0; font-size: .95re
 <footer><div class="w">
   <div><a class="logo" href="#"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 14v20M14 24h20"/><path class="r" d="M10 10l4 4M38 10l-4 4M10 38l4-4M38 38l-4-4"/></svg>BrightClin</a><p>Logiciels de gestion pour cabinets médicaux spécialisés.</p></div>
   <div class="s"><a href="#fonctions">Fonctions</a><a href="#securite">Sécurité</a><a href="#specialites">Spécialités</a></div>
-  <div><a href="#essai">Essai de 30 jours</a><a href="#questions">Questions fréquentes</a><a href="../">Démo en ligne</a></div>
+  <div><a href="#essai">Essai de 30 jours</a><a href="#tarifs">Tarifs</a><a href="#questions">Questions fréquentes</a><a href="../">Démo en ligne</a></div>
 </div></footer>
 
 <script>
 // À remplir : les boutons de contact apparaissent dès qu'une valeur est donnée
 const CONTACT = { whatsapp: "213669372772", email: "" };   // ex. whatsapp: "213550000000" (sans +)
-if (CONTACT.whatsapp) { const a = document.getElementById("c-wa"); a.href = "https://wa.me/" + CONTACT.whatsapp; a.hidden = false; }
+if (CONTACT.whatsapp) { const a = document.getElementById("c-wa"); a.href = "https://wa.me/" + CONTACT.whatsapp; a.hidden = false;
+  document.querySelectorAll("[data-wa]").forEach(b => { b.href = "https://wa.me/" + CONTACT.whatsapp + "?text=" + encodeURIComponent(b.dataset.wa); b.hidden = false; }); }
 if (CONTACT.email) { const a = document.getElementById("c-mail"); a.href = "mailto:" + CONTACT.email; a.hidden = false; }
 </script>
 </body>
