@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Cabinet Médical — démo</title>
+<title>BrightClin Urology — démo</title>
 <style>
 /* Police Inter (SIL Open Font License, voir fonts/Inter-LICENSE.txt), incluse : fonctionne sans internet */
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
@@ -1073,6 +1073,18 @@ input, select, textarea { background: #fbfdfd; border-color: #b4c7ca; }
 .dossier .grid3 > * { min-width: 0; } .hist-item { flex-wrap: wrap; }
 @media (min-width: 701px) { .dossier .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
+/* Marque BrightClin */
+.bc-logo { width: 38px; height: 38px; flex: none; fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; }
+.bc-logo .ray { stroke: #ef9f27; stroke-width: 3.6; }
+.brand strong { font-size: 1.12rem !important; letter-spacing: -.02em; line-height: 1.15; }
+.brand small { font-size: .82rem; }
+.auth-brand { display: flex; align-items: center; justify-content: center; gap: .6rem; color: var(--teal); }
+.auth-brand .bc-logo { width: 48px; height: 48px; } .auth-brand b { font-size: 1.45rem; font-weight: 650; letter-spacing: -.02em; color: var(--teal-dark); } .auth-brand b span { font-weight: 400; }
+.auth-card h2 { font-size: 1.1rem; }
+.ab-doc { text-align: right; line-height: 1.25; } .ab-doc b { display: block; font-weight: 600; font-size: .92rem; } .ab-doc small { color: var(--muted); font-size: .8rem; }
+@media (max-width: 1000px) { .ab-doc { display: none; } }
+.cp-l div.cp { cursor: default; flex-wrap: wrap; } .cp-l div.cp:hover { border-color: var(--border); background: var(--card) !important; }
+
 
 :root { color-scheme: light; }
 body { background: var(--bg); color: var(--text); font-size: 14px; }
@@ -1102,10 +1114,10 @@ body { background: var(--bg); color: var(--text); font-size: 14px; }
 
   <header class="topbar">
     <a class="brand" href="#/">
-      <span class="brand-logo">✚</span>
+      <svg class="bc-logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 14v20M14 24h20"/><path class="ray" d="M10 10l4 4M38 10l-4 4M10 38l4-4M38 38l-4-4"/></svg>
       <span>
-        <strong id="hdr-medecin">Cabinet</strong>
-        <small id="hdr-specialite"></small>
+        <strong>BrightClin</strong>
+        <small>Urology</small>
       </span>
     </a>
     <button class="side-search" id="btn-search" type="button" title="Rechercher un patient ou une action">
@@ -1161,6 +1173,7 @@ body { background: var(--bg); color: var(--text); font-size: 14px; }
       <div class="ab-pop" id="ab-pop" hidden></div>
     </div>
     <span class="ab-sep"></span>
+    <div class="ab-doc"><b id="hdr-medecin"></b><small id="hdr-specialite"></small></div>
     <button class="ab-avatar" id="ab-avatar" type="button" title="Mon compte"><span id="ab-ini"></span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   </div>
@@ -2405,6 +2418,7 @@ window.DEMO_MODE = true;
   const pOut = (p) => p && { ...p, age_affiche: computeAge(p) };
   const title = (s) => (s || "").trim().toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase());
   const lastVisit = (pid) => db.consultations.filter((c) => c.patient_id === pid).map((c) => c.date).sort().pop() || null;
+  const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "").replace(/\s+/g, " ").trim();
   const between = (d, a, b) => d >= a && d <= b;
   const sortDesc = (a, b) => (b.date + String(b.id).padStart(8, "0")).localeCompare(a.date + String(a.id).padStart(8, "0"));
   const withPatient = (r) => { const p = byId("patients", r.patient_id) || {}; return { ...r, nom: p.nom, prenom: p.prenom, region: p.region }; };
@@ -2430,11 +2444,12 @@ window.DEMO_MODE = true;
   on("DELETE", "/api/lists/:id", (m) => { remove("lists", m.id); return { ok: true }; });
 
   on("GET", "/api/patients", (_, __, q) => {
-    const s = (q.get("q") || "").trim().toLowerCase();
+    const s = norm(q.get("q")), num = s.replace(/[\s.\-/()+]/g, "");
     let data = db.patients.filter((p) => {
       if (!s) return true;
-      if (/^\d+$/.test(s)) return p.id === +s || (p.telephone || "").replace(/\s/g, "").includes(s);
-      return s.split(/\s+/).every((w) => [p.nom, p.prenom, p.nom_arabe, p.region].some((f) => (f || "").toLowerCase().includes(w)));
+      if (/^\d+$/.test(num)) return p.id === +num || (p.telephone || "").replace(/[\s.-]/g, "").includes(num);
+      const t = norm([p.nom, p.prenom, p.nom_arabe, p.region].join(" "));
+      return s.split(" ").every((w) => t.includes(w));
     }).map((p) => ({ ...pOut(p), derniere_visite: lastVisit(p.id), nb_cons: db.consultations.filter((c) => c.patient_id === p.id).length }));
     data.sort((a, b) => (a.nom + a.prenom).localeCompare(b.nom + b.prenom));
     const amin = q.get("age_min"), amax = q.get("age_max");
@@ -2446,6 +2461,10 @@ window.DEMO_MODE = true;
   });
   on("POST", "/api/patients", (_, b) => {
     if (!(b.nom || "").trim()) throw new HttpError(400, "Le nom est obligatoire");
+    const { doublon_ok, ...rest } = b, memes = db.patients.filter((p) => norm(`${p.nom} ${p.prenom}`) === norm(`${b.nom} ${b.prenom || ""}`));
+    if (memes.length && !doublon_ok) throw Object.assign(new HttpError(409, "Un dossier existe déjà à ce nom"),
+      { doublons: memes.map(pOut).map(({ id, nom, prenom, age_affiche, telephone, region }) => ({ id, nom, prenom, age_affiche, telephone, region })) });
+    b = rest;
     return pOut(insert("patients", { ...b, nom: b.nom.trim().toUpperCase(), prenom: title(b.prenom), created_at: today() }));
   });
   on("GET", "/api/patients/:id", (m) => {
@@ -2461,14 +2480,31 @@ window.DEMO_MODE = true;
     Object.assign(p, b, { id: p.id });
     return routesCall("GET", `/api/patients/${p.id}`);
   });
+  // Corbeille : le dossier supprimé est gardé en entier, on peut le restaurer
+  const CORB = ["consultations", "waiting", "prescriptions", "documents", "fichiers", "mesures", "cancers", "interventions"];
   on("DELETE", "/api/patients/:id", (m) => {
-    const id = +m.id;
+    const id = +m.id, p = byId("patients", id), data = { patients: [p] };
+    if (!p) throw new HttpError(404, "Dossier introuvable");
+    CORB.forEach((t) => { data[t] = (db[t] || []).filter((r) => r.patient_id === id); if (db[t]) db[t] = db[t].filter((r) => r.patient_id !== id); });
+    const cs = new Set(data.cancers.map((c) => c.id));
+    data.cancer_events = (db.cancer_events || []).filter((e) => cs.has(e.cancer_id));
+    if (db.cancer_events) db.cancer_events = db.cancer_events.filter((e) => !cs.has(e.cancer_id));
+    const liens = {};
+    ["appointments", "payments"].forEach((t) => { liens[t] = db[t].filter((a) => a.patient_id === id).map((a) => { a.patient_id = null; return a.id; }); });
     remove("patients", id);
-    ["consultations", "waiting", "prescriptions", "documents"].forEach((t) => (db[t] = db[t].filter((r) => r.patient_id !== id)));
-    db.appointments.forEach((a) => { if (a.patient_id === id) a.patient_id = null; });
-    db.payments.forEach((a) => { if (a.patient_id === id) a.patient_id = null; });
+    db.corbeille = db.corbeille || [];
+    insert("corbeille", { patient_id: id, nom: p.nom, prenom: p.prenom, supprime_le: today(), data, liens });
     return { ok: true };
   });
+  on("GET", "/api/corbeille", () => (db.corbeille || []).map(({ id, patient_id, nom, prenom, supprime_le }) => ({ id, patient_id, nom, prenom, supprime_le })).reverse());
+  on("POST", "/api/corbeille/:id/restaurer", (m) => {
+    const c = byId("corbeille", m.id);
+    Object.entries(c.data).forEach(([t, l]) => { db[t] = [...(db[t] || []), ...l].sort((a, b) => a.id - b.id); });
+    Object.entries(c.liens).forEach(([t, ids]) => db[t].forEach((a) => { if (ids.includes(a.id)) a.patient_id = c.patient_id; }));
+    remove("corbeille", c.id);
+    return { id: c.patient_id };
+  });
+  on("DELETE", "/api/corbeille/:id", (m) => { remove("corbeille", m.id); return { ok: true }; });
   on("GET", "/api/patients/:id/history", (m) => {
     const id = +m.id, mine = (t) => db[t].filter((r) => r.patient_id === id).sort(sortDesc);
     return { consultations: mine("consultations"), prescriptions: mine("prescriptions"), documents: mine("documents"), payments: mine("payments") };
@@ -3207,7 +3243,7 @@ Hypertrophie prostatique (48 ml).`;
   // --- contrôle d'accès et adaptations selon le rôle (comme app.py)
   const PUBLIC = [/^\/api\/auth\/(me|login|logout)$/];
   const DOCTOR_ONLY = [
-    ["*", /^\/api\/(medicaments|protocols|prescriptions|documents|users|journal|backup)/],
+    ["*", /^\/api\/corbeille/], ["*", /^\/api\/(medicaments|protocols|prescriptions|documents|users|journal|backup)/],
     ["*", /^\/api\/(depenses|stats)/], ["POST", /^\/api\/stock$/], ["PUT", /^\/api\/stock\/\d+$/], ["DELETE", /^\/api\/stock\/\d+$/],
     ["*", /^\/api\/fichiers(\/\d+)?$/], ["*", /^\/api\/mesures/], ["*", /^\/api\/cancer/], ["*", /^\/api\/interventions/], ["*", /^\/api\/patients\/\d+\/interventions/], ["*", /^\/api\/patients\/\d+\/cancers/], ["*", /^\/api\/patients\/\d+\/mesures/],
     ["POST", /^\/api\/patients\/\d+\/consultations$/], ["PUT", /^\/api\/consultations\//], ["DELETE", /^\/api\/consultations\//],
@@ -3217,7 +3253,7 @@ Hypertrophie prostatique (48 ml).`;
   const CLINICAL = ["atcd", "maladies_chroniques", "allergies", "autres", "groupe_sanguin"];
   const stripP = (p) => { if (p) CLINICAL.forEach((k) => delete p[k]); return p; };
   const LABELS = [
-    [/^POST \/api\/patients$/, "Nouveau dossier"], [/^PUT \/api\/patients\/\d+$/, "Modification fiche patient"], [/^DELETE \/api\/patients\/\d+$/, "Suppression dossier"],
+    [/^POST \/api\/patients$/, "Nouveau dossier"], [/^PUT \/api\/patients\/\d+$/, "Modification fiche patient"], [/^DELETE \/api\/patients\/\d+$/, "Dossier mis à la corbeille"], [/^POST \/api\/corbeille/, "Dossier restauré"], [/^DELETE \/api\/corbeille/, "Dossier supprimé définitivement"],
     [/^POST \/api\/patients\/\d+\/consultations$/, "Nouvelle consultation"], [/^DELETE \/api\/consultations/, "Suppression consultation"],
     [/^POST \/api\/prescriptions/, "Ordonnance"], [/^DELETE \/api\/prescriptions/, "Suppression ordonnance"],
     [/^POST \/api\/protocols\/import/, "Import d'ordonnances types"],
@@ -3312,7 +3348,7 @@ Hypertrophie prostatique (48 ml).`;
       return new Response(JSON.stringify(structuredClone(data)), { status: 200, headers: { "Content-Type": "application/json" } });
     } catch (e) {
       if (!(e instanceof HttpError)) console.error(e);
-      return new Response(JSON.stringify({ error: e.message, auth: e.auth || undefined }), { status: e.status || 500, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ error: e.message, auth: e.auth || undefined, doublons: e.doublons }), { status: e.status || 500, headers: { "Content-Type": "application/json" } });
     }
   };
 
@@ -3457,7 +3493,7 @@ Hypertrophie prostatique (48 ml).`;
 
 </script>
 <script>
-/* Gestion Cabinet Médical — interface (vanilla JS, aucune dépendance) */
+/* BrightClin Urology — interface (vanilla JS, aucune dépendance) */
 "use strict";
 
 // ======================================================================
@@ -3498,6 +3534,7 @@ async function api(method, url, body) {
       showLogin({ message: msg, username: S.user && S.user.username });
       throw new Error(msg);
     }
+    if (data && data.doublons) throw Object.assign(new Error(msg), { doublons: data.doublons });
     toast(msg, true);
     throw new Error(msg);
   }
@@ -3628,9 +3665,9 @@ const DOCTOR_ROUTES = ["ordonnances", "parametres", "oncologie", "chirurgie"];
 
 async function loadRefs() {
   [S.settings, S.lists] = await Promise.all([GET("/api/settings"), GET("/api/lists")]);
-  $("#hdr-medecin").textContent = S.settings.medecin_nom || "Cabinet";
+  $("#hdr-medecin").textContent = S.settings.medecin_nom || "";
   $("#hdr-specialite").textContent = S.settings.medecin_titre || "";
-  document.title = "Cabinet — " + (S.settings.medecin_nom || "");
+  document.title = "BrightClin Urology" + (S.settings.medecin_nom ? " — " + S.settings.medecin_nom : "");
 }
 async function loadMeds() {
   [S.meds, S.protocols] = await Promise.all([GET("/api/medicaments"), GET("/api/protocols")]);
@@ -4246,6 +4283,7 @@ const ICONS = {
   argent: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>',
   print: '<path d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
   dossier: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -4265,12 +4303,40 @@ const ICONS = {
 };
 const ico = (k) => `<svg class="bi" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ""}</svg>`;
 
+// Crée un dossier ; si le nom existe déjà, propose le dossier existant. Renvoie null si l'utilisateur annule.
+async function creerPatient(data) {
+  try { return await POST("/api/patients", data); } catch (e) {
+    if (!e.doublons) throw e;
+    const choix = await new Promise((resolve) => {
+      let fait = false;
+      const fin = (v, close) => { fait = true; close(); resolve(v); };
+      const m = modal({
+        title: "Ce patient existe peut-être déjà",
+        body: `<p style="margin:0">Même nom et même prénom. Ouvrez le bon dossier, ou créez-en un nouveau si c'est une autre personne.</p>
+          <div class="cp-l">${e.doublons.map((p) => `<button class="cp" data-d="${p.id}"><b>${esc(fullName(p))}</b>
+            <small>n° ${p.id} ${[p.age_affiche, p.region, p.telephone].filter(Boolean).map((x) => " · " + esc(x)).join("")}</small><i class="pill prevu">Ouvrir</i></button>`).join("")}</div>`,
+        footer: `<button class="btn" data-x>Annuler</button><button class="btn primary" data-new>C'est une autre personne : créer</button>`,
+        onMount: (el, close) => {
+          $$("[data-d]", el).forEach((b) => (b.onclick = () => fin(+b.dataset.d, close)));
+          $("[data-x]", el).onclick = () => fin(null, close);
+          $("[data-new]", el).onclick = () => fin("nouveau", close);
+        },
+      });
+      const obs = new MutationObserver(() => { if (!m.el.isConnected) { obs.disconnect(); if (!fait) resolve(null); } });   // fermé par ×, Échap ou clic à côté
+      obs.observe($("#modal-root"), { childList: true });
+    });
+    if (!choix) return null;
+    return choix === "nouveau" ? POST("/api/patients", { ...data, doublon_ok: true }) : { ...(await GET(`/api/patients/${choix}`)), existant: true };
+  }
+}
+
 // Un patient avec rendez-vous arrive : dossier créé si besoin, puis salle d'attente
 async function rdvArrive(a) {
   let pid = a.patient_id;
   if (!pid) {
     const parts = (a.nom || "").trim().split(/\s+/);
-    const np = await POST("/api/patients", { nom: parts.shift() || "?", prenom: parts.join(" "), telephone: a.telephone });
+    const np = await creerPatient({ nom: parts.shift() || "?", prenom: parts.join(" "), telephone: a.telephone });
+    if (!np) return;
     pid = np.id;
     await PUT(`/api/appointments/${a.id}`, { patient_id: pid });
   }
@@ -4547,22 +4613,24 @@ function patientForm(p, onSaved) {
         if (!data.nom.trim()) { toast("Le nom est obligatoire", true); return; }
         let saved;
         if (isNew) {
-          saved = await POST("/api/patients", data);
-          if ($("#pf-attente", el)?.checked) await POST("/api/waiting", { patient_id: saved.id });
+          saved = await creerPatient(data);
+          if (!saved) return;
+          if ($("#pf-attente", el)?.checked) await POST("/api/waiting", { patient_id: saved.id }).catch((e) => { if (!saved.existant) throw e; });
         } else {
           saved = await PUT(`/api/patients/${p.id}`, data);
         }
         S.lists = await GET("/api/lists");
         close();
-        toast(isNew ? "Dossier créé" : "Fiche enregistrée");
+        toast(saved.existant ? "Dossier existant ouvert" : isNew ? "Dossier créé" : "Fiche enregistrée");
         if (onSaved) onSaved(saved); else go(`#/dossier/${saved.id}`);
       };
       const del = $("[data-a=del]", el);
       if (del) del.onclick = async () => {
-        if (!await confirmBox(`Supprimer définitivement le dossier de ${fullName(p)} et toutes ses consultations ?`, "Supprimer")) return;
+        if (!await confirmBox(`Mettre le dossier de ${fullName(p)} à la corbeille ? Vous pourrez le restaurer depuis Dossiers patients → Corbeille.`, "Mettre à la corbeille")) return;
         await DEL(`/api/patients/${p.id}`);
+        currentCleanup = null;               // plus rien à enregistrer dans ce dossier
         close();
-        toast("Dossier supprimé");
+        toast("Dossier mis à la corbeille");
         go("#/patients");
       };
     },
@@ -4573,12 +4641,34 @@ function patientForm(p, onSaved) {
 // ======================================================================
 // Liste des patients
 // ======================================================================
+async function corbeilleModal(onChange) {
+  const liste = await GET("/api/corbeille");
+  modal({
+    title: "Corbeille : dossiers supprimés",
+    body: liste.length ? `<div class="cp-l">${liste.map((c) => `<div class="cp" data-c="${c.id}"><b>${esc(fullName(c))}</b><small>n° ${c.patient_id} · supprimé le ${frDate(c.supprime_le)}</small>
+        <button class="btn sm primary" data-r="${c.id}">Restaurer</button><button class="btn sm danger" data-p="${c.id}">Supprimer définitivement</button></div>`).join("")}</div>`
+      : `<div class="empty">La corbeille est vide.</div>`,
+    onMount: (el, close) => {
+      $$("[data-r]", el).forEach((b) => (b.onclick = async () => {
+        const r = await POST(`/api/corbeille/${b.dataset.r}/restaurer`);
+        close(); toast("Dossier restauré"); go(`#/dossier/${r.id}`);
+      }));
+      $$("[data-p]", el).forEach((b) => (b.onclick = async () => {
+        const c = liste.find((x) => x.id === +b.dataset.p);
+        if (!await confirmBox(`Supprimer définitivement le dossier de ${fullName(c)}, avec ses consultations et ses fichiers ? Cette action est irréversible.`, "Supprimer définitivement")) return;
+        await DEL(`/api/corbeille/${c.id}`);
+        close(); toast("Dossier supprimé définitivement"); onChange(); corbeilleModal(onChange);
+      }));
+    },
+  });
+}
 async function viewPatients(v) {
   v.innerHTML = `
   <div class="card">
     <div class="row" style="margin-bottom:.8rem">
       <h2 style="margin:0">Dossiers patients</h2>
       <span class="spacer"></span>
+      ${isDoc() ? `<button class="btn" id="p-trash">${ico("trash")}Corbeille</button>` : ""}
       <button class="btn red" id="p-new">＋ Nouveau dossier</button>
     </div>
     <div class="row" style="margin-bottom:.8rem">
@@ -4608,6 +4698,7 @@ async function viewPatients(v) {
   $("#p-amin").addEventListener("input", dl);
   $("#p-amax").addEventListener("input", dl);
   $("#p-new").onclick = () => patientForm(null);
+  if ($("#p-trash")) $("#p-trash").onclick = () => corbeilleModal(load);
   $("#p-body").addEventListener("click", async (e) => {
     const w = e.target.closest("[data-wait]");
     if (w) {
@@ -8904,7 +8995,7 @@ async function quitApp() {
   try { await POST("/api/quit"); } catch (_) { return; }
   document.body.innerHTML = `<div class="empty" style="margin-top:20vh;font-size:1.2rem">
     Le logiciel est fermé. Vous pouvez fermer cet onglet.<br><br>
-    <span class="muted">Pour le rouvrir : double-cliquer sur l'icône « Cabinet Medical ».</span></div>`;
+    <span class="muted">Pour le rouvrir : double-cliquer sur l'icône « BrightClin Urology ».</span></div>`;
 }
 
 // ======================================================================
@@ -8928,7 +9019,7 @@ function showLogin({ setup = false, setupAllowed = true, message = "", username 
   if (currentCleanup) { try { currentCleanup(); } catch (_) { /* ignore */ } currentCleanup = null; }
   $("#modal-root").innerHTML = "";
   const s = { medecin_nom: cabinetName, ...(S.settings || {}) };
-  const head = `<span class="brand-logo">✚</span>`;
+  const head = `<div class="auth-brand"><svg class="bc-logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 14v20M14 24h20"/><path class="ray" d="M10 10l4 4M38 10l-4 4M10 38l4-4M38 38l-4-4"/></svg><b>BrightClin <span>Urology</span></b></div>`;
   const body = setup ? (setupAllowed ? `
       ${head}
       <h2>Bienvenue</h2>
